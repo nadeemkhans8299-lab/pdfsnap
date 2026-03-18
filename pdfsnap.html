@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PDFsnap</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#111;color:#f0f0f0;font-family:Arial,sans-serif;min-height:100vh;padding:24px 16px 60px;display:flex;flex-direction:column;align-items:center}
+.wrap{width:100%;max-width:700px}
+h1{text-align:center;color:#f0c040;font-size:26px;margin-bottom:4px}
+.sub{text-align:center;color:#888;font-size:13px;margin-bottom:24px}
+.box{background:#1a1a1a;border:1px solid #333;border-radius:12px;padding:20px;margin-bottom:14px}
+.box-title{font-size:12px;font-weight:bold;color:#f0c040;text-transform:uppercase;letter-spacing:1px;margin-bottom:14px}
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ucard{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 14px;border:2px dashed #444;border-radius:10px;cursor:pointer;text-align:center;background:#1f1f1f;transition:border-color .2s}
+.ucard:hover{border-color:#f0c040;background:#252525}
+.ucard .ico{font-size:30px;margin-bottom:8px}
+.ucard .lbl{font-size:15px;font-weight:bold;margin-bottom:4px}
+.ucard .hint{font-size:12px;color:#666}
+.file-row{background:#222;border:1px solid #333;border-radius:8px;padding:12px 14px;margin-bottom:10px;display:flex;align-items:center;gap:10px;transition:border-color .2s}
+.file-row.done{border-color:#3ecf8e}.file-row.error{border-color:#e05050}
+.badge{font-size:10px;font-weight:bold;padding:3px 6px;border-radius:4px;flex-shrink:0}
+.badge.pdf{background:rgba(240,192,64,.2);color:#f0c040}
+.badge.img{background:rgba(62,207,142,.2);color:#3ecf8e}
+.fi{flex:1;min-width:0}
+.forig{font-size:12px;color:#777;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrow{display:flex;align-items:center;gap:8px}
+.nlbl{font-size:12px;color:#888;white-space:nowrap}
+.ninp{flex:1;min-width:0;background:#111;border:1px solid #444;border-radius:6px;color:#f0f0f0;font-size:14px;padding:6px 10px;outline:none}
+.ninp:focus{border-color:#f0c040}
+.fstat{font-size:11px;color:#888;margin-top:5px}
+.fstat.ok{color:#3ecf8e}.fstat.err{color:#e05050}
+.pbwrap{height:3px;background:#333;border-radius:99px;overflow:hidden;margin-top:5px}
+.pbbar{height:100%;background:#f0c040;width:0%;transition:width .3s}
+.delbtn{background:none;border:none;color:#555;font-size:20px;cursor:pointer;flex-shrink:0;padding:0 4px}
+.delbtn:hover{color:#e05050}
+.srow{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.srow label{font-size:13px;color:#888}
+.srow select{background:#222;border:1px solid #444;border-radius:6px;color:#f0f0f0;font-size:13px;padding:6px 10px;outline:none;cursor:pointer}
+.srow input[type=range]{accent-color:#f0c040;width:110px}
+.rval{font-size:13px;color:#f0c040;font-weight:bold;min-width:30px}
+.crop-box{border:2px solid #444;border-radius:10px;overflow:hidden;margin-bottom:16px}
+.crop-top{background:#222;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.clbl{font-size:15px;font-weight:bold;color:#fff}
+.cdesc{font-size:12px;color:#888;margin-top:3px;line-height:1.4}
+.onoff{display:flex;border-radius:8px;overflow:hidden;border:2px solid #555;flex-shrink:0}
+.onoff button{padding:10px 20px;font-size:14px;font-weight:bold;border:none;cursor:pointer;background:#333;color:#888}
+.onoff button.on{background:#f0c040;color:#111}
+.onoff button.off{background:#e05050;color:#fff}
+.cpad{display:none;background:#1a1a1a;border-top:1px solid #333;padding:12px 16px;align-items:center;gap:12px;flex-wrap:wrap}
+.cpad.show{display:flex}
+.cpad label{font-size:13px;color:#888}
+.cpad input[type=range]{accent-color:#f0c040;width:130px}
+.pval{font-size:13px;color:#f0c040;font-weight:bold;min-width:36px}
+.cpad span{font-size:12px;color:#666}
+#genBtn{display:block;width:100%;padding:20px;background:#f0c040;color:#111;font-size:20px;font-weight:bold;border:none;border-radius:10px;cursor:pointer;margin-bottom:10px}
+#genBtn:hover:not(:disabled){background:#e0b030}
+#genBtn:disabled{opacity:.5;cursor:not-allowed}
+#clearBtn{display:block;width:100%;padding:10px;background:none;border:1px solid #444;border-radius:8px;color:#888;font-size:13px;cursor:pointer}
+#clearBtn:hover{color:#e05050;border-color:#e05050}
+#resultBox{display:none}
+/* Result grid */
+.result-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:16px}
+.result-card{background:#222;border:1px solid #333;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.result-card img{width:100%;height:auto;display:block}
+.result-card-info{padding:8px}
+.result-name{font-size:10px;color:#aaa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:6px}
+/* BIG individual download button */
+.dl-single{display:block;width:100%;padding:8px;background:#f0c040;color:#111;font-size:13px;font-weight:bold;border:none;border-radius:6px;cursor:pointer;text-align:center}
+.dl-single:hover{background:#e0b030}
+/* ZIP button */
+#zipBtn{display:block;width:100%;padding:16px;background:#3ecf8e;color:#111;font-size:17px;font-weight:bold;border:none;border-radius:10px;cursor:pointer;margin-bottom:12px}
+#zipBtn:hover:not(:disabled){background:#2db87a}
+#zipBtn:disabled{opacity:.5;cursor:not-allowed}
+.rinfo{color:#888;font-size:13px;text-align:center;margin-bottom:14px}
+@media(max-width:480px){.upload-grid{grid-template-columns:1fr}.result-grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚡ PDFsnap</h1>
+  <p class="sub">PDF &amp; JPG/PNG → JPEG · Auto-crop · Rename · Download</p>
+
+  <!-- STEP 1 -->
+  <div class="box">
+    <div class="box-title">Step 1 — Select Files</div>
+    <div class="upload-grid">
+      <div class="ucard" id="upPdf"><div class="ico">📄</div><div class="lbl" style="color:#f0c040">Upload PDF</div><div class="hint">Each page → JPEG</div></div>
+      <div class="ucard" id="upImg"><div class="ico">🖼️</div><div class="lbl" style="color:#3ecf8e">Upload JPG / PNG</div><div class="hint">Auto-crop &amp; rename</div></div>
+    </div>
+    <input type="file" id="pdfIn" accept=".pdf,application/pdf" multiple style="display:none"/>
+    <input type="file" id="imgIn" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple style="display:none"/>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="box" id="step2" style="display:none">
+    <div class="box-title">Step 2 — Edit File Names</div>
+    <div id="fileList"></div>
+    <div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap">
+      <button id="addPdf" style="background:#333;border:1px solid #555;color:#f0c040;padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px">+ Add PDFs</button>
+      <button id="addImg" style="background:#333;border:1px solid #555;color:#3ecf8e;padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px">+ Add Images</button>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="box" id="step3" style="display:none">
+    <div class="box-title">Step 3 — Settings &amp; Generate</div>
+    <div class="srow">
+      <label>Resolution (PDF):</label>
+      <input type="range" id="scl" min="1" max="4" step="0.5" value="2"/>
+      <span class="rval" id="sclVal">2×</span>
+      <label style="margin-left:10px">Output:</label>
+      <select id="fmt"><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option></select>
+    </div>
+    <div class="crop-box">
+      <div class="crop-top">
+        <div><div class="clbl">✂️ Smart Auto-Crop</div><div class="cdesc">Works on PDF &amp; JPG/PNG.<br>Removes blank white space around content.</div></div>
+        <div class="onoff"><button id="btnOn">ON</button><button id="btnOff" class="off">OFF</button></div>
+      </div>
+      <div class="cpad" id="cpad">
+        <label>Padding:</label>
+        <input type="range" id="pad" min="0" max="80" step="4" value="20"/>
+        <span class="pval" id="padVal">20px</span>
+        <span>— space around content</span>
+      </div>
+    </div>
+    <button id="genBtn">⚡ GENERATE IMAGES</button>
+    <button id="clearBtn">✕ Clear all files</button>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="box" id="resultBox" style="border-color:#3ecf8e">
+    <div class="box-title" style="color:#3ecf8e">✅ Step 4 — Download Your Images</div>
+    <p class="rinfo" id="rinfo"></p>
+    <button id="zipBtn">📦 Download All as ZIP</button>
+    <div style="font-size:12px;color:#888;text-align:center;margin-bottom:10px">— or click any image below to download it individually —</div>
+    <div class="result-grid" id="resultGrid"></div>
+  </div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+var files=[],blobs=[],cropOn=false;
+var pdfIn=document.getElementById('pdfIn');
+var imgIn=document.getElementById('imgIn');
+var fileList=document.getElementById('fileList');
+var step2=document.getElementById('step2');
+var step3=document.getElementById('step3');
+var resultBox=document.getElementById('resultBox');
+var resultGrid=document.getElementById('resultGrid');
+var genBtn=document.getElementById('genBtn');
+var clearBtn=document.getElementById('clearBtn');
+var zipBtn=document.getElementById('zipBtn');
+var sclSlider=document.getElementById('scl');
+var sclVal=document.getElementById('sclVal');
+var fmtSel=document.getElementById('fmt');
+var btnOn=document.getElementById('btnOn');
+var btnOff=document.getElementById('btnOff');
+var cpad=document.getElementById('cpad');
+var padSlider=document.getElementById('pad');
+var padVal=document.getElementById('padVal');
+
+sclSlider.oninput=function(){sclVal.textContent=sclSlider.value+'×'};
+padSlider.oninput=function(){padVal.textContent=padSlider.value+'px'};
+
+btnOn.onclick=function(){cropOn=true;btnOn.className='on';btnOff.className='';cpad.classList.add('show')};
+btnOff.onclick=function(){cropOn=false;btnOn.className='';btnOff.className='off';cpad.classList.remove('show')};
+
+document.getElementById('upPdf').onclick=function(){pdfIn.click()};
+document.getElementById('upImg').onclick=function(){imgIn.click()};
+document.getElementById('addPdf').onclick=function(){pdfIn.click()};
+document.getElementById('addImg').onclick=function(){imgIn.click()};
+
+pdfIn.onchange=function(){
+  Array.from(pdfIn.files).forEach(function(f){files.push({file:f,type:'pdf',customName:f.name.replace(/\.pdf$/i,''),status:'pending'})});
+  pdfIn.value='';render();
+};
+imgIn.onchange=function(){
+  Array.from(imgIn.files).forEach(function(f){files.push({file:f,type:'img',customName:f.name.replace(/\.(jpg|jpeg|png)$/i,''),status:'pending'})});
+  imgIn.value='';render();
+};
+
+function render(){
+  fileList.innerHTML='';
+  files.forEach(function(item,idx){
+    var d=document.createElement('div');
+    d.className='file-row'+(item.status==='done'?' done':item.status==='error'?' error':'');
+    d.innerHTML='<span class="badge '+(item.type==='pdf'?'pdf':'img')+'">'+(item.type==='pdf'?'PDF':'IMG')+'</span>'+
+      '<div class="fi"><div class="forig">'+item.file.name+'</div>'+
+      '<div class="nrow"><span class="nlbl">Save as:</span><input class="ninp" type="text" value="'+item.customName+'" data-idx="'+idx+'"/></div>'+
+      '<div class="pbwrap"><div class="pbbar" id="pb'+idx+'" style="width:'+( item.progress||0)+'%"></div></div>'+
+      '<div class="fstat '+(item.status==='done'?'ok':item.status==='error'?'err':'')+'" id="st'+idx+'">'+stTxt(item)+'</div></div>'+
+      '<button class="delbtn" data-idx="'+idx+'">✕</button>';
+    fileList.appendChild(d);
+  });
+  fileList.querySelectorAll('.ninp').forEach(function(inp){
+    inp.oninput=function(e){files[+e.target.dataset.idx].customName=e.target.value.trim()};
+  });
+  fileList.querySelectorAll('.delbtn').forEach(function(btn){
+    btn.onclick=function(e){
+      files.splice(+e.currentTarget.dataset.idx,1);render();
+      if(!files.length){step2.style.display='none';step3.style.display='none';}
+    };
+  });
+  step2.style.display=files.length?'block':'none';
+  step3.style.display=files.length?'block':'none';
+}
+
+function stTxt(item){
+  if(item.status==='pending') return '⏳ Ready';
+  if(item.status==='converting') return '⚙️ Processing'+(item.pg?' page '+item.pg+' of '+item.tot:'')+'…';
+  if(item.status==='done') return '✅ Done'+(item.wasCropped?' · ✂️ Cropped':'');
+  return '❌ '+(item.errorMsg||'Error');
+}
+
+/* Smart Crop */
+function smartCrop(cv,pad){
+  var w=cv.width,h=cv.height;
+  var tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;
+  var tc=tmp.getContext('2d');tc.fillStyle='#fff';tc.fillRect(0,0,w,h);tc.drawImage(cv,0,0);
+  var d;try{d=tc.getImageData(0,0,w,h).data;}catch(e){return cv;}
+  // detect bg from corners
+  var pts=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]],r=0,g=0,b=0;
+  pts.forEach(function(p){var i=(p[1]*w+p[0])*4;r+=d[i];g+=d[i+1];b+=d[i+2];});
+  var bgR=Math.round(r/4),bgG=Math.round(g/4),bgB=Math.round(b/4),TOL=40;
+  var top=h,bot=-1,lft=w,rgt=-1;
+  for(var y=0;y<h;y++)for(var x=0;x<w;x++){
+    var i=(y*w+x)*4;
+    if(d[i+3]<30)continue;
+    if(Math.abs(d[i]-bgR)<TOL&&Math.abs(d[i+1]-bgG)<TOL&&Math.abs(d[i+2]-bgB)<TOL)continue;
+    if(y<top)top=y;if(y>bot)bot=y;if(x<lft)lft=x;if(x>rgt)rgt=x;
+  }
+  if(bot===-1)return cv;
+  top=Math.max(0,top-pad);bot=Math.min(h-1,bot+pad);lft=Math.max(0,lft-pad);rgt=Math.min(w-1,rgt+pad);
+  var cw=rgt-lft+1,ch=bot-top+1;
+  if(cw<10||ch<10||(cw>=w*.95&&ch>=h*.95))return cv;
+  var out=document.createElement('canvas');out.width=cw;out.height=ch;
+  var oc=out.getContext('2d');oc.fillStyle='rgb('+bgR+','+bgG+','+bgB+')';oc.fillRect(0,0,cw,ch);
+  oc.drawImage(tmp,lft,top,cw,ch,0,0,cw,ch);
+  return out;
+}
+
+/* Image load via FileReader */
+function imgToCanvas(file){
+  return new Promise(function(res,rej){
+    var fr=new FileReader();
+    fr.onerror=function(){rej(new Error('Cannot read file'))};
+    fr.onload=function(e){
+      var img=new Image();
+      img.onerror=function(){rej(new Error('Cannot decode image'))};
+      img.onload=function(){
+        var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+        if(!w||!h)return rej(new Error('Empty image'));
+        var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        var ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+        res(cv);
+      };
+      img.src=e.target.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+
+/* Canvas to blob */
+function toBlob(cv,fmt,q){
+  return new Promise(function(res){
+    try{cv.toBlob(function(b){if(b)return res(b);res(du2blob(cv.toDataURL(fmt,q)));},fmt,q);}
+    catch(e){res(du2blob(cv.toDataURL(fmt,q)));}
+  });
+}
+function du2blob(du){
+  var p=du.split(','),m=p[0].match(/:(.*?);/)[1],r=atob(p[1]),u=new Uint8Array(r.length);
+  for(var k=0;k<r.length;k++)u[k]=r.charCodeAt(k);
+  return new Blob([u],{type:m});
+}
+
+/* Add result card with individual download button */
+function addCard(dataUrl,name,blob){
+  blobs.push({name:name,blob:blob});
+  var card=document.createElement('div');card.className='result-card';
+  var img=document.createElement('img');img.src=dataUrl;card.appendChild(img);
+  var info=document.createElement('div');info.className='result-card-info';
+  var nm=document.createElement('div');nm.className='result-name';nm.title=name;nm.textContent=name;
+  var dlBtn=document.createElement('button');dlBtn.className='dl-single';dlBtn.textContent='⬇ Download';
+  dlBtn.onclick=function(){
+    // Method 1: anchor click
+    try{
+      var a=document.createElement('a');a.href=dataUrl;a.download=name;
+      a.style.display='none';document.body.appendChild(a);a.click();
+      setTimeout(function(){document.body.removeChild(a);},2000);
+    }catch(e){
+      // Method 2: open in new tab (user can save manually)
+      var w=window.open();w.document.write('<img src="'+dataUrl+'" style="max-width:100%"/><br><a download="'+name+'" href="'+dataUrl+'">Right-click → Save image as: '+name+'</a>');
+    }
+  };
+  info.appendChild(nm);info.appendChild(dlBtn);card.appendChild(info);
+  resultGrid.appendChild(card);
+}
+
+clearBtn.onclick=function(){
+  files=[];blobs=[];render();
+  resultBox.style.display='none';resultGrid.innerHTML='';
+};
+
+/* GENERATE */
+genBtn.onclick=async function(){
+  if(!files.length)return;
+  genBtn.disabled=true;genBtn.textContent='⏳ Processing… please wait';
+  blobs=[];resultGrid.innerHTML='';resultBox.style.display='none';
+  var scale=parseFloat(sclSlider.value),fmt=fmtSel.value,ext=fmt==='image/jpeg'?'jpg':'png',q=fmt==='image/jpeg'?.92:1,pad=parseInt(padSlider.value);
+
+  for(var i=0;i<files.length;i++){
+    var item=files[i];
+    item.status='converting';item.wasCropped=false;
+    var stEl=document.getElementById('st'+i),pbEl=document.getElementById('pb'+i),rowEl=stEl&&stEl.closest('.file-row');
+    if(stEl)stEl.textContent=stTxt(item);
+    try{
+      if(item.type==='pdf'){
+        var buf=await item.file.arrayBuffer();
+        var pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise;
+        item.tot=pdf.numPages;
+        for(var p=1;p<=pdf.numPages;p++){
+          item.pg=p;item.progress=Math.round((p-1)/pdf.numPages*100);
+          if(stEl)stEl.textContent=stTxt(item);if(pbEl)pbEl.style.width=item.progress+'%';
+          var page=await pdf.getPage(p);var vp=page.getViewport({scale:scale});
+          var cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);
+          var ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
+          await page.render({canvasContext:ctx,viewport:vp}).promise;
+          await new Promise(function(r){setTimeout(r,30)});
+          var fin=cv;
+          if(cropOn){var cr=smartCrop(cv,pad);if(cr!==cv){fin=cr;item.wasCropped=true;}}
+          var name=pdf.numPages===1?(item.customName||'file')+'.'+ext:(item.customName||'file')+' page '+p+'.'+ext;
+          var blob=await toBlob(fin,fmt,q);
+          addCard(fin.toDataURL(fmt,q),name,blob);
+        }
+      } else {
+        if(pbEl)pbEl.style.width='40%';if(stEl)stEl.textContent='⚙️ Loading image…';
+        var cv=await imgToCanvas(item.file);
+        await new Promise(function(r){setTimeout(r,30)});
+        if(pbEl)pbEl.style.width='80%';
+        var fin=cv;
+        if(cropOn){var cr=smartCrop(cv,pad);if(cr!==cv){fin=cr;item.wasCropped=true;}}
+        var name=(item.customName||'file')+'.'+ext;
+        var blob=await toBlob(fin,fmt,q);
+        addCard(fin.toDataURL(fmt,q),name,blob);
+      }
+      item.progress=100;item.status='done';
+      if(pbEl)pbEl.style.width='100%';
+      if(stEl){stEl.textContent=stTxt(item);stEl.className='fstat ok';}
+      if(rowEl){rowEl.classList.remove('error');rowEl.classList.add('done');}
+    }catch(err){
+      item.status='error';item.errorMsg=err.message||'Failed';
+      if(stEl){stEl.textContent=stTxt(item);stEl.className='fstat err';}
+      if(rowEl)rowEl.classList.add('error');
+    }
+  }
+  genBtn.disabled=false;genBtn.textContent='⚡ GENERATE IMAGES';
+  if(blobs.length){
+    document.getElementById('rinfo').textContent=blobs.length+' image'+(blobs.length!==1?'s':'')+' ready';
+    resultBox.style.display='block';
+    resultBox.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+};
+
+/* ZIP download */
+zipBtn.onclick=async function(){
+  if(!blobs.length)return;
+  zipBtn.disabled=true;zipBtn.textContent='⏳ Zipping…';
+  var zip=new JSZip();
+  blobs.forEach(function(b){zip.file(b.name,b.blob)});
+  var zb=await zip.generateAsync({type:'blob'});
+  var url=URL.createObjectURL(zb);
+  var a=document.createElement('a');a.href=url;a.download='converted-images.zip';
+  a.style.display='none';document.body.appendChild(a);a.click();
+  setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(url);},5000);
+  zipBtn.disabled=false;zipBtn.textContent='📦 Download All as ZIP';
+};
+</script>
+</body>
+</html>
